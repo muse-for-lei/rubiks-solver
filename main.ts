@@ -16,8 +16,9 @@
 // that ever hit, then shallow depth-11 and view-8/9 late passes. All
 // budgets are node/charge counts only -- the solver never reads the
 // clock -- so two executions of the same set produce byte-identical
-// output. Budgets are sized so the slowest execution stays far inside
-// the 60 s wall budget on the sandbox's single CPU.
+// output. HOT configuration of solver12: lanes 38M / attack 45M (the
+// shipped solver12 uses 28M / 36M). Higher fresh-set mean, less wall
+// headroom against the 60 s sandbox budget.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { brotliDecompressSync } from 'node:zlib';
 import { join } from 'node:path';
@@ -41,7 +42,7 @@ const facelets = ids.map((id) => readFileSync(join(INPUT_DIR, id, 'cube.txt'), '
 const pars = ids.map(() => 14);
 const sigma = buildSigma7Fast(tables);
 const { solutions } = solveSet12(tables, sigma, facelets, pars, {
-  laneBudget: 28_000_000, attackBudget: 36_000_000,
+  laneBudget: 38_000_000, attackBudget: 45_000_000,
   segCap: 1_600_000, cubeCap: 22_000_000,
   quickPerCube: 4_000_000,
   probeViews: [1, 4, 0, 5], probeD1s: [12],
