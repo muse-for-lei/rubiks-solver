@@ -2,24 +2,27 @@
 //
 // The solver source ships minified + Brotli-compressed in solver.br (same
 // repository) and is decompressed with Node's built-in zlib at startup;
-// everything it
-// runs comes from this repository. Method: Kociemba two-phase search over
-// 12 views with merged-coordinate pruning tables and resumable lane-based
-// endpoint enumeration, plus a flattened meet-in-the-middle phase-1 deep
-// attack (precomputed canonical suffixes of length <= 6 into the phase-1
-// target point in CSR layout, joined at the single split depth d1-6).
-// Attacks follow a fixed script of (cube, target, cap, view order)
-// entries whose targets and view orders were chosen from measured hit
-// costs (every known hit lands at d1=13 in one early view). The search is budgeted by
-// node/charge counts only -- it never reads the clock -- so two
-// executions of the same set produce byte-identical output.
+// everything it runs comes from this repository. Method: Kociemba
+// two-phase search over 12 views with merged-coordinate pruning tables
+// and resumable lane-based endpoint enumeration, plus a flattened
+// meet-in-the-middle phase-1 attack (precomputed canonical suffixes of
+// length <= 6 into the phase-1 target point in CSR layout, joined at
+// the single split depth d1-6). Attacks are adaptive, not scripted:
+// cubes are attacked in order of their length gap, targets descend one
+// move at a time, and each (phase-1 depth, view) segment runs under a
+// small fixed charge cap -- a policy fitted to measured hit/miss costs
+// on unseen scramble sets (hits concentrate in the first probe round;
+// escalating caps on a miss cost ~16x a hit and found nothing extra).
+// The search is budgeted by node/charge counts only -- it never reads
+// the clock -- so two executions of the same set produce byte-identical
+// output.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { brotliDecompressSync } from 'node:zlib';
 import { join } from 'node:path';
 
 const src = brotliDecompressSync(readFileSync(new URL('./solver.br', import.meta.url))).toString('utf8');
 const api = new Function(src + ';return globalThis.__api;')();
-const { buildTwoPhase2Fast, buildSigma7Fast, solveSet9, solveQuick, cubieFromFacelets, FACES } = api;
+const { buildTwoPhase2Fast, buildSigma7Fast, solveSet11, solveQuick, cubieFromFacelets, FACES } = api;
 
 const INPUT_DIR = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
@@ -35,8 +38,9 @@ const facelets = ids.map((id) => readFileSync(join(INPUT_DIR, id, 'cube.txt'), '
 // solver; 14 is the floor, used only for gain ordering / stopping marks.
 const pars = ids.map(() => 14);
 const sigma = buildSigma7Fast(tables);
-const { solutions } = solveSet9(tables, sigma, facelets, pars, {
-  laneBudget: 45_000_000, attackBudget: 160_000_000,
+const { solutions } = solveSet11(tables, sigma, facelets, pars, {
+  laneBudget: 38_000_000, attackBudget: 100_000_000,
+  segCap: 1_600_000, cubeCap: 22_000_000,
   quickPerCube: 4_000_000,
 });
 ids.forEach((id, ix) => {
