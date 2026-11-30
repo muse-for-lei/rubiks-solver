@@ -7,22 +7,24 @@
 // and resumable lane-based endpoint enumeration, plus a flattened
 // meet-in-the-middle phase-1 attack (precomputed canonical suffixes of
 // length <= 6 into the phase-1 target point in CSR layout, joined at
-// the single split depth d1-6). Attacks are adaptive, not scripted:
-// cubes are attacked in order of their length gap, targets descend one
-// move at a time, and each (phase-1 depth, view) segment runs under a
-// small fixed charge cap -- a policy fitted to measured hit/miss costs
-// on unseen scramble sets (hits concentrate in the first probe round;
-// escalating caps on a miss cost ~16x a hit and found nothing extra).
-// The search is budgeted by node/charge counts only -- it never reads
-// the clock -- so two executions of the same set produce byte-identical
-// output.
+// split depth d1). Attacks are adaptive, not scripted, and their policy
+// was fitted to segment-level measurements on 50 unseen scramble sets:
+// every measured hit sat at split depth 12 (depth 13: 273 segments, 0
+// hits), so the probe phase sweeps depth 12 over the four highest-yield
+// views in cross-cube round-robin order (high targets are hit-dense,
+// low targets barren), then a breadth pass over the two remaining views
+// that ever hit, then shallow depth-11 and view-8/9 late passes. All
+// budgets are node/charge counts only -- the solver never reads the
+// clock -- so two executions of the same set produce byte-identical
+// output. Budgets are sized so the slowest execution stays far inside
+// the 60 s wall budget on the sandbox's single CPU.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { brotliDecompressSync } from 'node:zlib';
 import { join } from 'node:path';
 
 const src = brotliDecompressSync(readFileSync(new URL('./solver.br', import.meta.url))).toString('utf8');
 const api = new Function(src + ';return globalThis.__api;')();
-const { buildTwoPhase2Fast, buildSigma7Fast, solveSet11, solveQuick, cubieFromFacelets, FACES } = api;
+const { buildTwoPhase2Fast, buildSigma7Fast, solveSet12, solveQuick, cubieFromFacelets, FACES } = api;
 
 const INPUT_DIR = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
@@ -38,10 +40,17 @@ const facelets = ids.map((id) => readFileSync(join(INPUT_DIR, id, 'cube.txt'), '
 // solver; 14 is the floor, used only for gain ordering / stopping marks.
 const pars = ids.map(() => 14);
 const sigma = buildSigma7Fast(tables);
-const { solutions } = solveSet11(tables, sigma, facelets, pars, {
-  laneBudget: 38_000_000, attackBudget: 100_000_000,
+const { solutions } = solveSet12(tables, sigma, facelets, pars, {
+  laneBudget: 28_000_000, attackBudget: 36_000_000,
   segCap: 1_600_000, cubeCap: 22_000_000,
   quickPerCube: 4_000_000,
+  probeViews: [1, 4, 0, 5], probeD1s: [12],
+  wideViews: [8, 9], wideD1s: [12],
+  latePhases: [
+    { d1s: [11], views: [1, 4, 0, 5] },
+    { d1s: [12], views: [8, 9] },
+  ],
+  roundRobin: true,
 });
 ids.forEach((id, ix) => {
   let sol = solutions[ix];
