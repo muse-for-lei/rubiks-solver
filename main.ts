@@ -1,7 +1,8 @@
 // Rubik's Cube solver entry for make.fun's rubiks-cube-solver-01-run-20261129.
 //
-// The solver source ships Brotli-compressed in solver.br (same repository)
-// and is decompressed with Node's built-in zlib at startup; everything it
+// The solver source ships minified + Brotli-compressed in solver.br (same
+// repository) and is decompressed with Node's built-in zlib at startup;
+// everything it
 // runs comes from this repository. Method: Kociemba two-phase search over
 // 12 views with merged-coordinate pruning tables and resumable lane-based
 // endpoint enumeration, plus a flattened meet-in-the-middle phase-1 deep
@@ -17,7 +18,7 @@ import { brotliDecompressSync } from 'node:zlib';
 import { join } from 'node:path';
 
 const src = brotliDecompressSync(readFileSync(new URL('./solver.br', import.meta.url))).toString('utf8');
-const api = new Function(src + '\nreturn { buildTwoPhase2Fast, buildSigma7Fast, solveSet9, solveQuick, cubieFromFacelets, FACES };')();
+const api = new Function(src + ';return globalThis.__api;')();
 const { buildTwoPhase2Fast, buildSigma7Fast, solveSet9, solveQuick, cubieFromFacelets, FACES } = api;
 
 const INPUT_DIR = process.env.MAKEFUN_INPUT_DIR ?? '/input';
