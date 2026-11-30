@@ -6,17 +6,18 @@
 // 12 views with merged-coordinate pruning tables and resumable lane-based
 // endpoint enumeration, plus a flattened meet-in-the-middle phase-1 deep
 // attack (precomputed canonical suffixes of length <= 6 into the phase-1
-// target point in CSR layout, joined at the single split depth d1-6) for
-// the longest cubes. The search is budgeted by node/charge counts only --
-// it never reads the clock -- so two executions of the same set produce
-// byte-identical output.
+// target point in CSR layout, joined at the single split depth d1-6).
+// Attacks follow a fixed script of (cube, target, cap) entries whose
+// targets were chosen from measured hit costs. The search is budgeted by
+// node/charge counts only -- it never reads the clock -- so two
+// executions of the same set produce byte-identical output.
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { brotliDecompressSync } from 'node:zlib';
 import { join } from 'node:path';
 
 const src = brotliDecompressSync(readFileSync(new URL('./solver.br', import.meta.url))).toString('utf8');
-const api = new Function(src + '\nreturn { buildTwoPhase2, buildSigma7, solveSet7, solveQuick, cubieFromFacelets, FACES };')();
-const { buildTwoPhase2, buildSigma7, solveSet7, solveQuick, cubieFromFacelets, FACES } = api;
+const api = new Function(src + '\nreturn { buildTwoPhase2, buildSigma7, solveSet8, solveQuick, cubieFromFacelets, FACES };')();
+const { buildTwoPhase2, buildSigma7, solveSet8, solveQuick, cubieFromFacelets, FACES } = api;
 
 const INPUT_DIR = process.env.MAKEFUN_INPUT_DIR ?? '/input';
 const OUTPUT_DIR = process.env.MAKEFUN_OUTPUT_DIR ?? '/output';
@@ -32,8 +33,8 @@ const facelets = ids.map((id) => readFileSync(join(INPUT_DIR, id, 'cube.txt'), '
 // solver; 14 is the floor, used only for gain ordering / stopping marks.
 const pars = ids.map(() => 14);
 const sigma = buildSigma7(tables);
-const { solutions } = solveSet7(tables, sigma, facelets, pars, {
-  laneBudget: 100_000_000, attackBudget: 72_000_000, attackCap: 26_000_000,
+const { solutions } = solveSet8(tables, sigma, facelets, pars, {
+  laneBudget: 50_000_000, attackBudget: 82_000_000,
   quickPerCube: 4_000_000,
 });
 ids.forEach((id, ix) => {
